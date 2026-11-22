@@ -100,10 +100,15 @@ export const useChat = () => {
     }
   }
 
+  function handleNewChat() {
+    dispatch(setCurrentChatId(null));
+  }
+
   return {
     initializeSocketConnection,
     handleSendMessage,
     handleGetChats,
     handleOpenChat,
+    handleNewChat,
   };
 };

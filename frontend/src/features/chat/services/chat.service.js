@@ -7,7 +7,7 @@ export const initializeSocketConnection = () => {
     })
 
     socket.on("connect", () => {
-        console.log("Connected to the server with socket ID:", socket.id);
+        // console.log("Connected to the server with socket ID:", socket.id);
     });
 
 

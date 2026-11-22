@@ -3,91 +3,8 @@ import { useChat } from "../hooks/useChat";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useSelector } from "react-redux";
-
-// const initialChats = [
-//   {
-//     id: "productivity",
-//     title: "Build a better morning routine",
-//     time: "2m ago",
-//     messages: [
-//       {
-//         role: "user",
-//         content: "How can I build a morning routine that actually sticks?",
-//       },
-//       {
-//         role: "assistant",
-//         content:
-//           "Start smaller than you think you need to. Pick one action that takes less than five minutes, tie it to something you already do, and keep it consistent for a week before adding anything else.\n\nFor example: after you make coffee, spend two minutes writing down your top priority for the day. A routine becomes sustainable when it feels easy to repeat, not impressive to describe.",
-//       },
-//     ],
-//   },
-//   {
-//     id: "weekend",
-//     title: "Weekend trip ideas near the coast",
-//     time: "Yesterday",
-//     messages: [
-//       {
-//         role: "user",
-//         content: "Suggest a relaxed weekend trip near the coast.",
-//       },
-//       {
-//         role: "assistant",
-//         content:
-//           "A quiet coastal town with a walkable center makes a great low-key weekend. Look for a place with a scenic trail, a local market, and a few independent cafes so you can keep the itinerary flexible.",
-//       },
-//     ],
-//   },
-//   {
-//     id: "learning",
-//     title: "Learn the basics of photography",
-//     time: "Mon",
-//     messages: [
-//       {
-//         role: "user",
-//         content: "What should I learn first in photography?",
-//       },
-//       {
-//         role: "assistant",
-//         content:
-//           "Start with light and composition, then get comfortable with the exposure triangle: aperture, shutter speed, and ISO. Practicing with one setting at a time will help you understand how each choice changes a photo.",
-//       },
-//     ],
-//   },
-//   {
-//     id: "books",
-//     title: "Books for a long flight",
-//     time: "Sun",
-//     messages: [
-//       {
-//         role: "user",
-//         content: "I need a few engaging books for a long flight.",
-//       },
-//       {
-//         role: "assistant",
-//         content:
-//           "For a flight, a fast-paced mystery, a thoughtful collection of essays, and an immersive novel make a nicely varied stack. If you tell me what you usually enjoy, I can suggest specific titles.",
-//       },
-//     ],
-//   },
-// ];
-
-// const starterPrompts = [
-//   {
-//     icon: "lightbulb",
-//     title: "Help me brainstorm",
-//     prompt: "Help me brainstorm a few creative ideas for my next project.",
-//   },
-//   {
-//     icon: "code",
-//     title: "Write some code",
-//     prompt: "Help me write a simple function that ",
-//   },
-//   {
-//     icon: "book",
-//     title: "Explain a concept",
-//     prompt: "Explain a tricky concept in a simple way.",
-//   },
-// ];
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 const Icon = ({ name, size = 18, className = "" }) => {
   const icons = {
@@ -183,8 +100,6 @@ const Icon = ({ name, size = 18, className = "" }) => {
   );
 };
 
-const initialChats = [];
-
 const starterPrompts = [
   {
     icon: "lightbulb",
@@ -194,7 +109,8 @@ const starterPrompts = [
   {
     icon: "code",
     title: "Write some code",
-    prompt: "Help me write a simple function that makes a list of tasks easier to prioritize.",
+    prompt:
+      "Help me write a simple function that makes a list of tasks easier to prioritize.",
   },
   {
     icon: "book",
@@ -204,9 +120,15 @@ const starterPrompts = [
 ];
 
 const Dashboard = () => {
-  const { initializeSocketConnection, handleSendMessage, handleGetChats, handleOpenChat } = useChat();
+  const {
+    initializeSocketConnection,
+    handleSendMessage,
+    handleGetChats,
+    handleOpenChat,
+    handleNewChat,
+  } = useChat();
 
-  const [activeChatId, setActiveChatId] = useState(initialChats[0]?.id ?? null);
+  const [activeChatId, setActiveChatId] = useState(null);
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [pendingReply, setPendingReply] = useState(null);
@@ -218,11 +140,18 @@ const Dashboard = () => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const endOfMessagesRef = useRef(null);
 
-  const { chats = {}, currentChatId, loading, error } = useSelector((state) => state.chat);
+  const {
+    chats = {},
+    currentChatId,
+    loading,
+    error,
+  } = useSelector((state) => state.chat);
   const chatList = Object.values(chats);
 
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
+
+  // console.log(activeChatId, currentChatId);
 
   useEffect(() => {
     initializeSocketConnection();
@@ -233,15 +162,12 @@ const Dashboard = () => {
     if (currentChatId && currentChatId !== activeChatId) {
       setActiveChatId(currentChatId);
     }
-
-    if (!currentChatId && chatList.length > 0 && !activeChatId) {
-      setActiveChatId(chatList[0].id);
-    }
-  }, [currentChatId, activeChatId, chatList]);
+  }, [currentChatId, activeChatId]);
 
   const activeChat = activeChatId ? chats[activeChatId] : null;
   const activeMessages = activeChat?.messages || [];
-  const isGenerating = Boolean(pendingReply) && pendingReply.chatId === activeChatId;
+  const isGenerating =
+    Boolean(pendingReply) && pendingReply.chatId === activeChatId;
   const filteredChats = chatList.filter((chat) =>
     (chat.title || "").toLowerCase().includes(search.toLowerCase()),
   );
@@ -266,6 +192,7 @@ const Dashboard = () => {
   }, [pendingReply]);
 
   const startNewChat = () => {
+    handleNewChat();
     setActiveChatId(null);
     setPendingReply(null);
     setMessage("");
@@ -277,7 +204,7 @@ const Dashboard = () => {
     const content = message.trim();
     if (!content || pendingReply) return;
 
-    const chatToUse = activeChatId || currentChatId;
+    const chatToUse = activeChatId;
     setPendingReply({ chatId: chatToUse || "new-chat" });
     await handleSendMessage({ message: content, chatId: chatToUse });
     setMessage("");
@@ -659,20 +586,24 @@ const Dashboard = () => {
                         {chatMessage.content}
                       </div>
                     ) : (
-                      <div className="max-w-[680px] pt-1 text-base leading-7 text-slate-300">
+                      <div className="max-w-[680px] pt-1 text-base leading-7 text-slate-300 [&_a]:text-teal-200 [&_a]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-600 [&_blockquote]:pl-4 [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_th]:border [&_th]:border-white/10 [&_th]:bg-white/[0.04] [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_th]:text-slate-100 [&_td]:border [&_td]:border-white/10 [&_td]:px-3 [&_td]:py-2 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6">
                         <p className="mb-2 text-sm font-medium text-slate-500">
                           Perplexity
                         </p>
-                        {chatMessage.content
-                          .split("\n\n")
-                          .map((paragraph, paragraphIndex) => (
-                            <p
-                              key={paragraphIndex}
-                              className={paragraphIndex ? "mt-3" : ""}
-                            >
-                              {paragraph}
-                            </p>
-                          ))}
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            table: ({ children }) => (
+                              <div className="my-4 overflow-x-auto">
+                                <table className="w-full border-collapse text-left text-sm">
+                                  {children}
+                                </table>
+                              </div>
+                            ),
+                          }}
+                        >
+                          {chatMessage.content}
+                        </ReactMarkdown>
                       </div>
                     )}
                   </article>
