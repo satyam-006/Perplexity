@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import Loading from "../../auth/components/Loading";
 
 const Icon = ({ name, size = 18, className = "" }) => {
   const icons = {
@@ -151,8 +152,6 @@ const Dashboard = () => {
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
 
-  // console.log(activeChatId, currentChatId);
-
   useEffect(() => {
     initializeSocketConnection();
     handleGetChats();
@@ -168,6 +167,7 @@ const Dashboard = () => {
   const activeMessages = activeChat?.messages || [];
   const isGenerating =
     Boolean(pendingReply) && pendingReply.chatId === activeChatId;
+  const isWaitingForReply = Boolean(pendingReply);
   const filteredChats = chatList.filter((chat) =>
     (chat.title || "").toLowerCase().includes(search.toLowerCase()),
   );
@@ -180,16 +180,6 @@ const Dashboard = () => {
   useEffect(() => {
     endOfMessagesRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeChatId, activeMessages, pendingReply]);
-
-  useEffect(() => {
-    if (!pendingReply) return undefined;
-
-    const timer = window.setTimeout(() => {
-      setPendingReply(null);
-    }, 1400);
-
-    return () => window.clearTimeout(timer);
-  }, [pendingReply]);
 
   const startNewChat = () => {
     handleNewChat();
@@ -206,8 +196,12 @@ const Dashboard = () => {
 
     const chatToUse = activeChatId;
     setPendingReply({ chatId: chatToUse || "new-chat" });
-    await handleSendMessage({ message: content, chatId: chatToUse });
-    setMessage("");
+    try {
+      await handleSendMessage({ message: content, chatId: chatToUse });
+      setMessage("");
+    } finally {
+      setPendingReply(null);
+    }
   };
 
   const toggleSetting = (settingName) => {
@@ -635,7 +629,7 @@ const Dashboard = () => {
             <form
               onSubmit={sendMessage}
               className={`composer-frame relative rounded-[26px] ${
-                isGenerating ? "composer-frame-generating" : ""
+                isWaitingForReply ? "composer-frame-generating" : ""
               }`}
             >
               <div className="relative rounded-[25px] bg-[#13161b] shadow-[0_12px_60px_-28px_rgba(0,0,0,0.9)]">
