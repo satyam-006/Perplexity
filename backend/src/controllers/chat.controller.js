@@ -4,10 +4,12 @@ import messageModel from "../models/message.model.js";
 
 export async function sendMessage(req, res) {
   const message = req.body.message;
-  const chatId = req.body.chatId;
+  const chatId = req.body.chat;
 
   let chat = null,
     title = null;
+
+  console.log(chatId);
 
   if (!chatId) {
     title = await generateChatTitle(message);
@@ -26,8 +28,6 @@ export async function sendMessage(req, res) {
   const messages = await messageModel.find({ chat: chatId || chat._id });
 
   const result = await generateResponse(messages);
-
-  console.log(result)
 
   const aiMessage = await messageModel.create({
     chat: chatId || chat._id,

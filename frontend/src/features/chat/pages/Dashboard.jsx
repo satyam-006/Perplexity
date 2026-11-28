@@ -6,6 +6,7 @@ import { useSelector } from "react-redux";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Loading from "../../auth/components/Loading";
+import { startListening, stopListening } from "../services/speechRecognition";
 
 const Icon = ({ name, size = 18, className = "" }) => {
   const icons = {
@@ -53,6 +54,17 @@ const Icon = ({ name, size = 18, className = "" }) => {
         <rect x="9" y="3" width="6" height="12" rx="3" />
         <path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8" />
       </>
+    ),
+    stop: (
+      <rect
+        x="5"
+        y="5"
+        width="14"
+        height="14"
+        rx="2"
+        fill="currentColor"
+        stroke="none"
+      />
     ),
     paperclip: (
       <path d="m8 12.5 7.2-7.2a3.2 3.2 0 0 1 4.5 4.5l-9.2 9.1a5 5 0 0 1-7.1-7l9.1-9.2" />
@@ -141,6 +153,145 @@ const Dashboard = () => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const endOfMessagesRef = useRef(null);
 
+  const [status, setStatus] = useState("");
+  const speechBaseTextRef = useRef("");
+  const speechTranscriptRef = useRef("");
+  const shouldCommitSpeechRef = useRef(false);
+  const audioLevelsRef = useRef(new Array(44).fill(0));
+  const listeningBarsRef = useRef(null);
+  const audioContextRef = useRef(null);
+  const audioStreamRef = useRef(null);
+  const audioFrameRef = useRef(null);
+  const audioRequestRef = useRef(0);
+
+  const updateListeningBars = (levels) => {
+    Array.from(listeningBarsRef.current?.children || []).forEach((bar, index) => {
+      const amplitude = levels[index];
+      const height = 3 + amplitude * 34;
+      bar.setAttribute("y", `${20 - height / 2}`);
+      bar.setAttribute("height", `${height}`);
+      bar.setAttribute("opacity", `${0.55 + amplitude * 0.45}`);
+    });
+  };
+
+  const stopAudioVisualization = () => {
+    audioRequestRef.current += 1;
+    if (audioFrameRef.current !== null) {
+      cancelAnimationFrame(audioFrameRef.current);
+      audioFrameRef.current = null;
+    }
+    audioStreamRef.current?.getTracks().forEach((track) => track.stop());
+    audioStreamRef.current = null;
+    if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+      audioContextRef.current
+        .close()
+        .catch((error) =>
+          console.error("Failed to close microphone audio context.", error),
+        );
+    }
+    audioContextRef.current = null;
+    audioLevelsRef.current = new Array(44).fill(0);
+    updateListeningBars(audioLevelsRef.current);
+  };
+
+  const startAudioVisualization = async () => {
+    const requestId = audioRequestRef.current + 1;
+    audioRequestRef.current = requestId;
+    let audioContext;
+    let audioStream;
+
+    try {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+      audioContext = new AudioContextClass();
+      await audioContext.resume();
+
+      audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (requestId !== audioRequestRef.current) {
+        audioStream.getTracks().forEach((track) => track.stop());
+        await audioContext.close();
+        return;
+      }
+
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.75;
+      audioContext.createMediaStreamSource(audioStream).connect(analyser);
+      const audioSamples = new Uint8Array(analyser.frequencyBinCount);
+      audioContextRef.current = audioContext;
+      audioStreamRef.current = audioStream;
+
+      const updateAudioBars = () => {
+        if (requestId !== audioRequestRef.current) return;
+        analyser.getByteFrequencyData(audioSamples);
+        audioLevelsRef.current = audioLevelsRef.current.map(
+          (previousSample, index) => {
+            const sampleIndex = Math.floor(1 + (index * 44) / 44);
+            const currentSample = audioSamples[sampleIndex] / 255;
+            return previousSample * 0.25 + currentSample * 0.75;
+          },
+        );
+        updateListeningBars(audioLevelsRef.current);
+        audioFrameRef.current = requestAnimationFrame(updateAudioBars);
+      };
+
+      updateAudioBars();
+    } catch (error) {
+      audioStream?.getTracks().forEach((track) => track.stop());
+      if (audioContext && audioContext.state !== "closed") {
+        audioContext
+          .close()
+          .catch((closeError) =>
+            console.error("Failed to close microphone audio context.", closeError),
+          );
+      }
+      if (requestId === audioRequestRef.current) {
+        console.error("Could not start microphone waveform visualization.", error);
+        audioRequestRef.current += 1;
+        audioLevelsRef.current = new Array(44).fill(0);
+        updateListeningBars(audioLevelsRef.current);
+      }
+    }
+  };
+
+  const handleStart = () => {
+    stopAudioVisualization();
+    speechBaseTextRef.current = message.trim();
+    speechTranscriptRef.current = "";
+    shouldCommitSpeechRef.current = false;
+    startAudioVisualization();
+    startListening(
+      (transcript) => {
+        speechTranscriptRef.current = transcript;
+      },
+      (error) => {
+        stopAudioVisualization();
+        setStatus(error);
+      },
+      () => {
+        setStatus("Listening...");
+      },
+      () => {
+        if (shouldCommitSpeechRef.current) {
+          const transcript = speechTranscriptRef.current.trim();
+          if (transcript) {
+            setMessage(
+              [speechBaseTextRef.current, transcript].filter(Boolean).join(" "),
+            );
+          }
+          shouldCommitSpeechRef.current = false;
+        }
+        stopAudioVisualization();
+        setStatus("Stopped");
+      },
+    );
+  };
+
+  const handleStop = () => {
+    shouldCommitSpeechRef.current = true;
+    stopListening();
+  };
+
   const {
     chats = {},
     currentChatId,
@@ -149,12 +300,17 @@ const Dashboard = () => {
   } = useSelector((state) => state.chat);
   const chatList = Object.values(chats);
 
+  const { user } = useSelector((state) => state.auth);
+
+  console.log(status);
+
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     initializeSocketConnection();
     handleGetChats();
+    return () => stopAudioVisualization();
   }, []);
 
   useEffect(() => {
@@ -247,6 +403,22 @@ const Dashboard = () => {
               #123f3c
             ) border-box;
           animation-play-state: running;
+        }
+        @keyframes speech-wave {
+          from { transform: scaleY(0.22); opacity: 0.45; }
+          to { transform: scaleY(1); opacity: 1; }
+        }
+        .listening-wave {
+          height: 40px;
+          filter: drop-shadow(0 0 5px rgba(45, 212, 191, 0.35));
+        }
+        .listening-wave-bar {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: speech-wave 0.85s ease-in-out infinite alternate;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .listening-wave-bar { animation: none; }
         }
       `}</style>
 
@@ -407,22 +579,20 @@ const Dashboard = () => {
             <div className="absolute bottom-[calc(100%+8px)] left-3 right-3 rounded-2xl border border-white/[0.1] bg-[#171a20] p-4 shadow-2xl max-md:left-[84px] max-md:right-2">
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-teal-200 to-cyan-500 text-base font-semibold text-[#08201d]">
-                  JD
+                  {user?.username[0].toUpperCase()}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-base font-medium text-slate-100">
-                    Jordan Davis
+                    {user?.username}
                   </p>
                   <p className="truncate text-sm text-slate-500">
-                    jordan.davis@example.com
+                    {user?.email}
                   </p>
                 </div>
               </div>
               <div className="mt-4 border-t border-white/[0.07] pt-3 text-sm text-slate-500">
                 Personal account
-                <span className="mt-1 block text-slate-400">
-                  Free plan · Dummy profile
-                </span>
+                <span className="mt-1 block text-slate-400">Free plan</span>
               </div>
               <button
                 onClick={logoutHandler}
@@ -475,7 +645,7 @@ const Dashboard = () => {
             </button>
           </div>
           <div className="mt-1 flex items-center justify-between px-2.5 text-xs text-slate-600 max-md:hidden">
-            <span>Jordan Davis</span>
+            <span>{user?.username}</span>
             <span>Free plan</span>
           </div>
         </div>
@@ -570,7 +740,7 @@ const Dashboard = () => {
                         : "flex items-start gap-3"
                     }
                   >
-                    {chatMessage.role === "assistant" && (
+                    {chatMessage.role === "ai" && (
                       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
                         <Icon name="sparkle" size={16} />
                       </span>
@@ -633,20 +803,53 @@ const Dashboard = () => {
               }`}
             >
               <div className="relative rounded-[25px] bg-[#13161b] shadow-[0_12px_60px_-28px_rgba(0,0,0,0.9)]">
-                <textarea
-                  aria-label="Message the AI"
-                  value={message}
-                  onChange={(event) => setMessage(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      event.currentTarget.form?.requestSubmit();
+                <div className="relative">
+                  <textarea
+                    aria-label="Message the AI"
+                    value={message}
+                    onChange={(event) => setMessage(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder={
+                      status === "Listening..." ? "" : "Ask anything..."
                     }
-                  }}
-                  placeholder="Ask anything..."
-                  rows={2}
-                  className="block max-h-4 min-h-[68px] w-full resize-none bg-transparent px-5 pb-2 pt-4 text-base leading-7 text-slate-100 outline-none placeholder:text-slate-600"
-                />
+                    rows={2}
+                    className={`block max-h-4 min-h-[68px] w-full resize-none bg-transparent px-5 pb-2 pt-4 text-base leading-7 outline-none placeholder:text-slate-600 ${
+                      status === "Listening..."
+                        ? "max-h-none min-h-[88px] text-transparent caret-transparent"
+                        : "text-slate-100"
+                    }`}
+                  />
+                  {status === "Listening..." && (
+                    <svg
+                      aria-label="Listening"
+                      role="img"
+                      className="listening-wave pointer-events-none absolute left-5 right-5 top-4 w-[calc(100%-2.5rem)] text-teal-200"
+                      viewBox="0 0 1000 40"
+                      preserveAspectRatio="none"
+                    >
+                      <g ref={listeningBarsRef}>
+                        {Array.from({ length: 44 }, (_, index) => (
+                          <rect
+                            key={index}
+                            className="listening-wave-bar"
+                            x={8 + index * 22.4}
+                            y="18.5"
+                            width="3.5"
+                            height="3"
+                            rx="1.75"
+                            fill="currentColor"
+                            style={{ animationDelay: `${index * -0.035}s` }}
+                          />
+                        ))}
+                      </g>
+                    </svg>
+                  )}
+                </div>
                 <div className="flex items-center justify-between px-3 pb-3">
                   <div className="flex items-center gap-1">
                     <button
@@ -682,12 +885,27 @@ const Dashboard = () => {
                     </span>
                     <button
                       type="button"
+                      onClick={() =>
+                        status === "Listening..."
+                        ? handleStop()
+                        : handleStart()
+                      }
                       aria-label="Voice input"
-                      title="Voice input is not available in this demo"
-                      disabled
-                      className="flex size-8 cursor-not-allowed items-center justify-center rounded-lg text-slate-700"
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-700"
                     >
-                      <Icon name="mic" size={17} />
+                      {status === "Listening..." ? (
+                        <Icon
+                          name="stop"
+                          size={17}
+                          className="hover:text-teal-200"
+                        />
+                      ) : (
+                        <Icon
+                          name="mic"
+                          size={17}
+                          className="hover:text-teal-200"
+                        />
+                      )}
                     </button>
                     <button
                       type="submit"
