@@ -1,10 +1,24 @@
-import {Router} from "express";
-import { authUser } from "../middlewares/auth.middleware";
-import { upload } from "../config/multer";
-import { noticeValidator } from "../validators/notice.validation";
+import { Router } from "express";
+import { authUser } from "../middlewares/auth.middleware.js";
+import { upload } from "../config/multer.js";
+import { noticeValidator } from "../validators/notice.validation.js";
+import { uploadNotice } from "../controllers/notice.controller.js";
 
 const noticeRouter = Router();
 
-noticeRouter.post("/upload",authUser,upload.single("notice"),noticeValidator,)
+/**
+ * @route POST /api/notices/upload
+ * @desc Upload a notice file
+ * @access Private
+ * @body {notice: file}
+ */
+
+noticeRouter.post(
+  "/upload",
+  authUser,
+  upload.single("notice"),
+  noticeValidator,
+  uploadNotice
+);
 
 export default noticeRouter;
