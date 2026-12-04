@@ -43,6 +43,11 @@ const Icon = ({ name, size = 18, className = "" }) => {
     ),
     chevron: <path d="m9 18 6-6-6-6" />,
     down: <path d="m7 10 5 5 5-5" />,
+    delete: (
+      <>
+        <path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v7m4-7v7" />
+      </>
+    ),
     send: (
       <>
         <path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z" />
@@ -68,6 +73,18 @@ const Icon = ({ name, size = 18, className = "" }) => {
     ),
     paperclip: (
       <path d="m8 12.5 7.2-7.2a3.2 3.2 0 0 1 4.5 4.5l-9.2 9.1a5 5 0 0 1-7.1-7l9.1-9.2" />
+    ),
+    notice: (
+      <>
+        <rect x="5" y="4" width="14" height="16" rx="3" />
+        <path d="M9 9h6m-6 4h4" />
+      </>
+    ),
+    uploadFile: (
+      <>
+        <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z" />
+        <path d="M13 3v7h7m-8 8v-6m0 0-3 3m3-3 3 3" />
+      </>
     ),
     globe: (
       <>
@@ -126,9 +143,9 @@ const starterPrompts = [
       "Help me write a simple function that makes a list of tasks easier to prioritize.",
   },
   {
-    icon: "book",
-    title: "Explain a concept",
-    prompt: "Explain a tricky concept in a simple way.",
+    icon: "notice",
+    title: "Today's latest news",
+    prompt: "Give me a summary of today's latest news in the technology industry.",
   },
 ];
 
@@ -139,6 +156,7 @@ const Dashboard = () => {
     handleGetChats,
     handleOpenChat,
     handleNewChat,
+    handleDeleteChat,
   } = useChat();
 
   const [activeChatId, setActiveChatId] = useState(null);
@@ -152,6 +170,16 @@ const Dashboard = () => {
   });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const endOfMessagesRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const attachmentPreviewUrlRef = useRef(null);
+  const noticeFileInputRef = useRef(null);
+  const noticeDialogRef = useRef(null);
+  const [attachedFile, setAttachedFile] = useState(null);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState(null);
+  const [noticeBuddyOpen, setNoticeBuddyOpen] = useState(false);
+  const [noticeFile, setNoticeFile] = useState(null);
+  const [noticeFileError, setNoticeFileError] = useState("");
+  const [noticeDropActive, setNoticeDropActive] = useState(false);
 
   const [status, setStatus] = useState("");
   const speechBaseTextRef = useRef("");
@@ -164,14 +192,26 @@ const Dashboard = () => {
   const audioFrameRef = useRef(null);
   const audioRequestRef = useRef(0);
 
+
+  useEffect(
+    () => () => {
+      if (attachmentPreviewUrlRef.current) {
+        URL.revokeObjectURL(attachmentPreviewUrlRef.current);
+      }
+    },
+    [],
+  );
+
   const updateListeningBars = (levels) => {
-    Array.from(listeningBarsRef.current?.children || []).forEach((bar, index) => {
-      const amplitude = levels[index];
-      const height = 3 + amplitude * 34;
-      bar.setAttribute("y", `${20 - height / 2}`);
-      bar.setAttribute("height", `${height}`);
-      bar.setAttribute("opacity", `${0.55 + amplitude * 0.45}`);
-    });
+    Array.from(listeningBarsRef.current?.children || []).forEach(
+      (bar, index) => {
+        const amplitude = levels[index];
+        const height = 3 + amplitude * 34;
+        bar.setAttribute("y", `${20 - height / 2}`);
+        bar.setAttribute("height", `${height}`);
+        bar.setAttribute("opacity", `${0.55 + amplitude * 0.45}`);
+      },
+    );
   };
 
   const stopAudioVisualization = () => {
@@ -242,16 +282,34 @@ const Dashboard = () => {
         audioContext
           .close()
           .catch((closeError) =>
-            console.error("Failed to close microphone audio context.", closeError),
+            console.error(
+              "Failed to close microphone audio context.",
+              closeError,
+            ),
           );
       }
       if (requestId === audioRequestRef.current) {
-        console.error("Could not start microphone waveform visualization.", error);
+        console.error(
+          "Could not start microphone waveform visualization.",
+          error,
+        );
         audioRequestRef.current += 1;
         audioLevelsRef.current = new Array(44).fill(0);
         updateListeningBars(audioLevelsRef.current);
       }
     }
+  };
+
+  const handleAttachedFile = (file) => {
+    if (attachmentPreviewUrlRef.current) {
+      URL.revokeObjectURL(attachmentPreviewUrlRef.current);
+    }
+
+    attachmentPreviewUrlRef.current = file?.type.startsWith("image/")
+      ? URL.createObjectURL(file)
+      : null;
+    setAttachmentPreviewUrl(attachmentPreviewUrlRef.current);
+    setAttachedFile(file || null);
   };
 
   const handleStart = () => {
@@ -302,8 +360,6 @@ const Dashboard = () => {
 
   const { user } = useSelector((state) => state.auth);
 
-  console.log(status);
-
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
 
@@ -330,7 +386,7 @@ const Dashboard = () => {
 
   const logoutHandler = async () => {
     await handleLogout();
-    navigate("/login");
+    navigate("/");
   };
 
   useEffect(() => {
@@ -366,6 +422,43 @@ const Dashboard = () => {
       [settingName]: !currentSettings[settingName],
     }));
   };
+
+  const handleNoticeFile = (file) => {
+    setNoticeFileError("");
+    if (!file) return;
+
+    if (file.type !== "application/pdf" && !file.type.startsWith("image/")) {
+      setNoticeFile(null);
+      setNoticeFileError("Choose a PDF or image file.");
+      return;
+    }
+
+    setNoticeFile(file);
+  };
+
+  const closeNoticeBuddy = () => {
+    setNoticeBuddyOpen(false);
+    setNoticeDropActive(false);
+    setNoticeFileError("");
+    setNoticeFile(null);
+  };
+
+  useEffect(() => {
+    if (!noticeBuddyOpen) return undefined;
+
+    const handleDialogKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setNoticeBuddyOpen(false);
+        setNoticeDropActive(false);
+        setNoticeFileError("");
+        setNoticeFile(null);
+      }
+    };
+
+    document.addEventListener("keydown", handleDialogKeyDown);
+    noticeDialogRef.current?.focus();
+    return () => document.removeEventListener("keydown", handleDialogKeyDown);
+  }, [noticeBuddyOpen]);
 
   return (
     <div className="flex h-screen min-h-[560px] overflow-hidden bg-[#0b0d11] text-slate-100 selection:bg-teal-300/30">
@@ -488,14 +581,12 @@ const Dashboard = () => {
                 <span className="min-w-0 flex-1 truncate max-md:hidden">
                   {chat.title}
                 </span>
-                <span className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden">
-                  {chat.lastUpdated
-                    ? new Date(chat.lastUpdated).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })
-                    : "Now"}
-                </span>
+                <button
+                title="Delete chat"
+                onClick={()=>{handleDeleteChat(chat.id)}}
+                className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-slate-400">
+                    <Icon name="delete" size={16} />
+                </button>
               </button>
             ))}
             {filteredChats.length === 0 && (
@@ -515,7 +606,7 @@ const Dashboard = () => {
                   type="button"
                   aria-label="Close settings"
                   onClick={() => setOpenPopover(null)}
-                  className="rounded-md p-1 text-slate-500 hover:bg-white/[0.07] hover:text-white"
+                  className="rounded-md p-1 text-slate-500 hover:bg-white/[0.07] hover:text-white cursor-pointer"
                 >
                   <Icon name="close" size={15} />
                 </button>
@@ -703,8 +794,8 @@ const Dashboard = () => {
                   What would you like to explore?
                 </h1>
                 <p className="mt-3 max-w-lg text-base leading-7 text-slate-500">
-                  Ask a question, work through an idea, or start with one of
-                  these.
+                  Ask a question, explore an idea, or understand an official
+                  notice with NoticeBuddy.
                 </p>
                 <div className="mt-8 grid max-w-2xl grid-cols-3 gap-3 max-sm:grid-cols-1">
                   {starterPrompts.map((starter) => (
@@ -712,7 +803,7 @@ const Dashboard = () => {
                       type="button"
                       key={starter.title}
                       onClick={() => setMessage(starter.prompt)}
-                      className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-teal-200/20 hover:bg-white/[0.045]"
+                      className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-teal-200/20 hover:bg-white/[0.045] cursor-pointer"
                     >
                       <Icon
                         name={starter.icon}
@@ -798,7 +889,7 @@ const Dashboard = () => {
           <div className="mx-auto max-w-[780px]">
             <form
               onSubmit={sendMessage}
-              className={`composer-frame relative rounded-[26px] ${
+              className={`composer-frame transition-all duration-300 relative rounded-[26px] ${
                 isWaitingForReply ? "composer-frame-generating" : ""
               }`}
             >
@@ -828,7 +919,7 @@ const Dashboard = () => {
                     <svg
                       aria-label="Listening"
                       role="img"
-                      className="listening-wave pointer-events-none absolute left-5 right-5 top-4 w-[calc(100%-2.5rem)] text-teal-200"
+                      className={`listening-wave pointer-events-none absolute left-5 right-5 "top-4" w-[calc(100%-2.5rem)] text-teal-200`}
                       viewBox="0 0 1000 40"
                       preserveAspectRatio="none"
                     >
@@ -852,14 +943,37 @@ const Dashboard = () => {
                 </div>
                 <div className="flex items-center justify-between px-3 pb-3">
                   <div className="flex items-center gap-1">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,application/pdf"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (
+                          file &&
+                          (file.type.startsWith("image/") ||
+                            file.type === "application/pdf")
+                        ) {
+                          handleAttachedFile(file);
+                        } else {
+                          handleAttachedFile(null);
+                        }
+                        event.target.value = "";
+                      }}
+                    />
                     <button
                       type="button"
-                      aria-label="Attach a file"
-                      title="File attachments are not available in this demo"
-                      disabled
-                      className="flex size-8 cursor-not-allowed items-center justify-center rounded-lg text-slate-700"
+                      title="Upload an official notice with NoticeBuddy"
+                      onClick={() => {
+                        setNoticeFile(null);
+                        setNoticeFileError("");
+                        setNoticeBuddyOpen(true);
+                      }}
+                      className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-teal-200/[0.07] px-2 text-[13px] font-medium text-teal-100 transition hover:bg-teal-200/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200"
                     >
-                      <Icon name="paperclip" size={17} />
+                      <Icon name="notice" size={15} />
+                      NoticeBuddy
                     </button>
                     <button
                       type="button"
@@ -886,23 +1000,22 @@ const Dashboard = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        status === "Listening..."
-                        ? handleStop()
-                        : handleStart()
+                        status === "Listening..." ? handleStop() : handleStart()
                       }
+                      title={status === "Listening..." ? "Stop" : "Dictate"}
                       aria-label="Voice input"
                       className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-700"
                     >
                       {status === "Listening..." ? (
                         <Icon
                           name="stop"
-                          size={17}
+                          size={20}
                           className="hover:text-teal-200"
                         />
                       ) : (
                         <Icon
                           name="mic"
-                          size={17}
+                          size={20}
                           className="hover:text-teal-200"
                         />
                       )}
@@ -926,6 +1039,111 @@ const Dashboard = () => {
           </div>
         </div>
       </main>
+      {noticeBuddyOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={closeNoticeBuddy}
+        >
+          <section
+            ref={noticeDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notice-dialog-title"
+            tabIndex={-1}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-[720px] rounded-3xl border border-white/[0.1] bg-[#101216] p-6 shadow-2xl outline-none max-sm:p-4"
+          >
+            <header className="mb-5 flex items-center gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-200/[0.08] text-teal-200">
+                <Icon name="notice" size={23} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="notice-dialog-title"
+                  className="text-xl font-semibold text-slate-100"
+                >
+                  Understand your notice
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Your personal notice assistant
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close NoticeBuddy"
+                onClick={closeNoticeBuddy}
+                className="flex size-9 cursor-pointer shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </header>
+
+            <input
+              ref={noticeFileInputRef}
+              type="file"
+              accept="image/*,application/pdf"
+              className="hidden"
+              onChange={(event) => {
+                handleNoticeFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <div
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setNoticeDropActive(true);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setNoticeDropActive(true);
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setNoticeDropActive(false);
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setNoticeDropActive(false);
+                handleNoticeFile(event.dataTransfer.files?.[0]);
+              }}
+              className={`flex min-h-[280px] flex-col items-center justify-center rounded-2xl border px-5 py-8 text-center transition-colors max-sm:min-h-[240px] ${
+                noticeDropActive
+                  ? "border-teal-200/60 bg-teal-200/[0.07]"
+                  : "border-white/[0.1] bg-[#0b0d11]"
+              }`}
+            >
+              <span className="mb-5 flex size-14 items-center justify-center rounded-xl bg-white/[0.045] text-teal-200">
+                <Icon name="uploadFile" size={32} />
+              </span>
+              <h3 className="text-xl font-semibold text-slate-100">
+                {noticeFile
+                  ? "Notice ready to review"
+                  : "Drop your notice here"}
+              </h3>
+              <p className="mt-2 text-sm text-slate-400">
+                {noticeFile
+                  ? noticeFile.name
+                  : "PDF, scanned document or image"}
+              </p>
+              {noticeFileError && (
+                <p role="alert" className="mt-2 text-sm text-rose-300">
+                  {noticeFileError}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  noticeFile ? "" : noticeFileInputRef.current?.click();
+                }}
+                className="mt-5 min-h-12 cursor-pointer w-full max-w-[560px] rounded-full bg-teal-200 px-5 py-3 text-base font-semibold text-[#071411] transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200"
+              >
+                {noticeFile ? "Summarize notice" : "Choose file"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };

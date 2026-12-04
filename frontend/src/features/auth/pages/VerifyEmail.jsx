@@ -9,7 +9,7 @@ const VerifyEmail = () => {
   const { user } = useSelector((state) => state.auth);
 
   if (user) {
-    return <Navigate to={"/"} replace />;
+    return <Navigate to={"/dashboard"} replace />;
   }
 
   return (

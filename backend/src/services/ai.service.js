@@ -16,7 +16,7 @@ const geminiModel = new ChatGoogleGenerativeAI({
 });
 
 const groqModel = new ChatGroq({
-  model: "openai/gpt-oss-20b",
+  model: "openai/gpt-oss-safeguard-20b",
   apiKey: process.env.GROQ_API_KEY,
 });
 

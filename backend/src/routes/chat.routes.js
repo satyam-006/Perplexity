@@ -6,6 +6,8 @@ import {
   getMessages,
   sendMessage,
 } from "../controllers/chat.controller.js";
+import { chatValidator } from "../validators/chat.validation.js";
+
 
 const chatRouter = Router();
 
@@ -16,7 +18,7 @@ const chatRouter = Router();
  * @body {message: string}
  */
 
-chatRouter.post("/message", authUser, sendMessage);
+chatRouter.post("/message", authUser, chatValidator, sendMessage);
 
 /**
  * @route GET /api/chats/
@@ -35,11 +37,15 @@ chatRouter.get("/", authUser, getChats);
 chatRouter.get("/:chatId/messages", authUser, getMessages);
 
 /**
- * @ route DELETE /api/chats/:chatId
+ * @route DELETE /api/chats/:chatId
  * @desc Delete a chat
  * @access Private
  */
 
 chatRouter.delete("/:chatId", authUser, deleteChat);
+
+
+
+
 
 export default chatRouter;

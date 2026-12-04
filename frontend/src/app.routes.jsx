@@ -7,15 +7,12 @@ import VerifyEmail from "./features/auth/pages/VerifyEmail";
 import Protected from "./features/auth/components/Protected";
 import Dashboard from "./features/chat/pages/Dashboard";
 import EmailVerified from "./features/auth/pages/EmailVerified";
+import Landing from "./features/landing/pages/Landing";
 
 export const router = createBrowserRouter([
   {
     path: "/",
-    element: (
-      <Protected>
-        <Dashboard/>
-      </Protected>
-    ),
+    element: <Landing />,
   },
   {
     path: "/login",
@@ -26,8 +23,8 @@ export const router = createBrowserRouter([
     element: <Register />,
   },
   {
-    path:"/verified",
-    element:<EmailVerified/>
+    path: "/verified",
+    element: <EmailVerified />,
   },
   {
     path: "/forgot-password",
@@ -42,8 +39,11 @@ export const router = createBrowserRouter([
     element: <VerifyEmail />,
   },
   {
-    path:"/dashboard",
-    element:<Navigate to="/" replace/>
+    path: "/dashboard",
+    element: (
+      <Protected>
+        <Dashboard />
+      </Protected>
+    ),
   },
-  
 ]);

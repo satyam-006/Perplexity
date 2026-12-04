@@ -7,7 +7,7 @@ import {
   setError,
   setLoading,
 } from "../chat.slice.js";
-import { getChats, getMessages, sendMessage } from "../services/chat.api.js";
+import { getChats, getMessages, sendMessage,deleteChat } from "../services/chat.api.js";
 import { initializeSocketConnection } from "../services/chat.service.js";
 import { useDispatch } from "react-redux";
 
@@ -104,11 +104,26 @@ export const useChat = () => {
     dispatch(setCurrentChatId(null));
   }
 
+  async function handleDeleteChat(chatId) {
+    try{
+      dispatch(setLoading(true));
+      await deleteChat(chatId);
+      dispatch(setCurrentChatId(null));
+      handleGetChats();
+    }catch(error){
+      dispatch(setError(error.data?.data?.message));
+    } finally {
+      dispatch(setLoading(false));
+    } 
+  }
+
+
   return {
     initializeSocketConnection,
     handleSendMessage,
     handleGetChats,
     handleOpenChat,
     handleNewChat,
+    handleDeleteChat,
   };
 };

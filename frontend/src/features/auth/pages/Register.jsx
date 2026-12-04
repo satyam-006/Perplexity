@@ -22,7 +22,7 @@ const Register = () => {
   const { user, loading, error } = useSelector((state) => state.auth);
 
   if (user) {
-    return <Navigate to={"/"} replace />;
+    return <Navigate to={"/dashboard"} replace />;
   }
 
   const handleChange = (event) => {

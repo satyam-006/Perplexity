@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../hooks/useAuth";
-import { useNavigate,Navigate } from "react-router";
+import { useNavigate, Navigate } from "react-router";
 import { useSelector } from "react-redux";
 import Loading from "../components/Loading";
 
@@ -25,14 +25,14 @@ const Login = () => {
   };
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
 
   const handleFormSubmit = async (event) => {
     event.preventDefault();
     await handleLogin(formData);
-    navigate("/"); // Redirect to the dashboard after successful login
+    navigate("/dashboard");
   };
 
   if(loading){
