@@ -1,14 +1,14 @@
-import { extractText } from "../services/textExtractionService.js";
+import { extractDocument } from "../services/documentExtractionService.js";
 
 export async function uploadNotice(req, res) {
   const noticeFile = req.file;
 
-  const extractedText = await extractText(noticeFile.buffer);
-    console.log(extractedText);
+  const data = await extractDocument(noticeFile);
+    
 
     res.status(200).json({
       message: "Notice uploaded successfully",
-      summary: extractedText,
+      data: data,
     });
 
   if (!noticeFile) {
