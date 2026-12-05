@@ -212,8 +212,9 @@ const Login = () => {
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
+                    title={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-500 transition hover:text-slate-200"
+                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-500 cursor-pointer transition hover:text-slate-200"
                   >
                     {showPassword ? (
                       <svg
@@ -258,7 +259,7 @@ const Login = () => {
 
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-300 px-4 text-sm font-semibold text-[#07100e] transition hover:bg-teal-200 focus:outline-none focus:ring-4 focus:ring-teal-300/20"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-300 px-4 text-sm font-semibold text-[#07100e] transition hover:bg-teal-200 cursor-pointer focus:outline-none focus:ring-4 focus:ring-teal-300/20"
               >
                 Sign in
                 <svg
