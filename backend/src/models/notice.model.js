@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 
 const noticeSchema = new mongoose.Schema({
+  title: {
+    type: String,
+    required: true,
+  },
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "users",

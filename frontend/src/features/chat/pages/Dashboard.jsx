@@ -1,5 +1,5 @@
-import { useAuth } from "../../auth/hooks/useAuth";
-import { useChat } from "../hooks/useChat";
+import { useAuth } from "../../auth/hook/useAuth";
+import { useChat } from "../hook/useChat";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useSelector } from "react-redux";
@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import Loading from "../../auth/components/Loading";
 import { startListening, stopListening } from "../services/speechRecognition";
 import Icon from "../components/Icon";
+import { useNotice } from "../../notice/hook/useNotice";
 
 const starterPrompts = [
   {
@@ -38,8 +39,10 @@ const Dashboard = () => {
     handleNewChat,
     handleDeleteChat,
   } = useChat();
+  const { handleUploadNotice } = useNotice();
 
   const [activeChatId, setActiveChatId] = useState(null);
+  const [sidebarSection, setSidebarSection] = useState("chats");
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [pendingReply, setPendingReply] = useState(null);
@@ -50,12 +53,9 @@ const Dashboard = () => {
   });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const endOfMessagesRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const attachmentPreviewUrlRef = useRef(null);
   const noticeFileInputRef = useRef(null);
   const noticeDialogRef = useRef(null);
-  const [attachedFile, setAttachedFile] = useState(null);
-  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState(null);
+  const [fileUpload, setFileUpload] = useState(null);
   const [noticeBuddyOpen, setNoticeBuddyOpen] = useState(false);
   const [noticeFile, setNoticeFile] = useState(null);
   const [noticeFileError, setNoticeFileError] = useState("");
@@ -71,15 +71,6 @@ const Dashboard = () => {
   const audioStreamRef = useRef(null);
   const audioFrameRef = useRef(null);
   const audioRequestRef = useRef(0);
-
-  useEffect(
-    () => () => {
-      if (attachmentPreviewUrlRef.current) {
-        URL.revokeObjectURL(attachmentPreviewUrlRef.current);
-      }
-    },
-    [],
-  );
 
   const updateListeningBars = (levels) => {
     Array.from(listeningBarsRef.current?.children || []).forEach(
@@ -179,16 +170,11 @@ const Dashboard = () => {
     }
   };
 
-  const handleAttachedFile = (file) => {
-    if (attachmentPreviewUrlRef.current) {
-      URL.revokeObjectURL(attachmentPreviewUrlRef.current);
-    }
+  const handleChatFile = async (file) => {
+    if (!file || pendingReply || isUploadingFile) return;
 
-    attachmentPreviewUrlRef.current = file?.type.startsWith("image/")
-      ? URL.createObjectURL(file)
-      : null;
-    setAttachmentPreviewUrl(attachmentPreviewUrlRef.current);
-    setAttachedFile(file || null);
+    setFileUpload({ chatId: activeChatId, file });
+    await handleUploadNotice(file);
   };
 
   const handleStart = () => {
@@ -238,6 +224,16 @@ const Dashboard = () => {
   const chatList = Object.values(chats);
 
   const { user } = useSelector((state) => state.auth);
+  const {
+    notices: noticeUploadResponse,
+    loading: noticeLoading,
+    error: noticeError,
+  } = useSelector((state) => state.notice);
+  const noticeList = Array.isArray(noticeUploadResponse)
+    ? noticeUploadResponse
+    : noticeUploadResponse?.notice
+      ? [noticeUploadResponse.notice]
+      : [];
 
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
@@ -256,12 +252,52 @@ const Dashboard = () => {
 
   const activeChat = activeChatId ? chats[activeChatId] : null;
   const activeMessages = activeChat?.messages || [];
+  const noticeSummary = noticeUploadResponse?.notice?.summary;
+  const noticeSummaryText =
+    typeof noticeSummary === "string"
+      ? noticeSummary
+      : noticeSummary?.hinglish_output || noticeSummary?.original_text;
+  const visibleFileUpload =
+    fileUpload?.chatId === activeChatId
+      ? {
+          ...fileUpload,
+          status: noticeLoading
+            ? "uploading"
+            : noticeError || !noticeSummaryText
+              ? "error"
+              : "complete",
+          summaryText: noticeSummaryText,
+          error:
+            noticeError ||
+            (!noticeSummaryText
+              ? "The uploaded file did not return a summary."
+              : null),
+        }
+      : null;
+  const isUploadingFile = Boolean(fileUpload && noticeLoading);
   const isGenerating =
     Boolean(pendingReply) && pendingReply.chatId === activeChatId;
   const isWaitingForReply = Boolean(pendingReply);
   const filteredChats = chatList.filter((chat) =>
     (chat.title || "").toLowerCase().includes(search.toLowerCase()),
   );
+  const filteredNotices = noticeList.filter((notice) => {
+    const summary =
+      typeof notice.summary === "string"
+        ? notice.summary
+        : [
+            notice.summary?.hinglish_output,
+            notice.summary?.original_text,
+          ]
+            .filter((text) => typeof text === "string")
+            .join(" ");
+    const searchableText = [notice.fileType, summary, notice.extractedText]
+      .filter((text) => typeof text === "string")
+      .join(" ")
+      .toLowerCase();
+
+    return searchableText.includes(search.toLowerCase());
+  });
 
   const logoutHandler = async () => {
     await handleLogout();
@@ -283,7 +319,7 @@ const Dashboard = () => {
   const sendMessage = async (event) => {
     event.preventDefault();
     const content = message.trim();
-    if (!content || pendingReply) return;
+    if (!content || pendingReply || isUploadingFile) return;
 
     const chatToUse = activeChatId;
     setPendingReply({ chatId: chatToUse || "new-chat" });
@@ -320,6 +356,14 @@ const Dashboard = () => {
     setNoticeDropActive(false);
     setNoticeFileError("");
     setNoticeFile(null);
+  };
+
+  const handleSummarizeNotice = () => {
+    if (!noticeFile || pendingReply || isUploadingFile) return;
+
+    const file = noticeFile;
+    closeNoticeBuddy();
+    handleChatFile(file);
   };
 
   useEffect(() => {
@@ -418,11 +462,11 @@ const Dashboard = () => {
           <label className="mt-3 flex h-10 items-center gap-2.5 rounded-xl px-3 text-base text-slate-400 transition focus-within:bg-white/[0.05] max-md:hidden">
             <Icon name="search" size={17} />
             <input
-              aria-label="Search conversations"
+              aria-label={`Search ${sidebarSection}`}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search"
+              placeholder={`Search ${sidebarSection}`}
               className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-600"
             />
             <span className="rounded border border-white/[0.08] px-1.5 py-0.5 text-xs text-slate-600">
@@ -433,47 +477,126 @@ const Dashboard = () => {
 
         <div className="mt-7 flex-1 overflow-y-auto px-3 max-md:px-2">
           <div className="mb-2 px-2 text-[13px] font-medium uppercase tracking-[0.14em] text-slate-600 max-md:hidden">
-            Your chats
+            {sidebarSection === "chats" ? "Your chats" : "Your notices"}
+          </div>
+          <div className="mb-4 flex items-center gap-5 border-b border-white/[0.07] px-2">
+            <button
+              type="button"
+              aria-pressed={sidebarSection === "chats"}
+              onClick={() => setSidebarSection("chats")}
+              className={`pb-2 text-sm transition max-md:mx-auto ${
+                sidebarSection === "chats"
+                  ? "text-teal-200 underline decoration-teal-200 decoration-2 underline-offset-8"
+                  : "text-slate-500 hover:text-slate-300"
+              }`}
+            >
+              <span className="max-md:hidden">Chats</span>
+              <span className="md:hidden" aria-hidden="true">
+                <Icon name="message" size={17} />
+              </span>
+              <span className="sr-only md:hidden">Chats</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={sidebarSection === "notices"}
+              onClick={() => setSidebarSection("notices")}
+              className={`pb-2 text-sm transition max-md:mx-auto ${
+                sidebarSection === "notices"
+                  ? "text-teal-200 underline decoration-teal-200 decoration-2 underline-offset-8"
+                  : "text-slate-500 hover:text-slate-300"
+              }`}
+            >
+              <span className="max-md:hidden">Notices</span>
+              <span className="md:hidden" aria-hidden="true">
+                <Icon name="notice" size={17} />
+              </span>
+              <span className="sr-only md:hidden">Notices</span>
+            </button>
           </div>
           <div className="space-y-1">
-            {filteredChats.map((chat) => (
-              <button
-                type="button"
-                key={chat.id}
-                onClick={() => {
-                  setActiveChatId(chat.id);
-                  setOpenPopover(null);
-                  handleOpenChat(chat.id, chats);
-                }}
-                title={chat.title}
-                className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[15px] cursor-pointer transition max-md:justify-center max-md:px-0 ${
-                  chat.id === activeChatId
-                    ? "bg-white/[0.075] text-slate-100"
-                    : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-200"
-                }`}
-              >
-                <Icon
-                  name="message"
-                  size={16}
-                  className="shrink-0 text-slate-500"
-                />
-                <span className="min-w-0 flex-1 truncate max-md:hidden">
-                  {chat.title}
-                </span>
+            {sidebarSection === "chats" &&
+              filteredChats.map((chat) => (
                 <button
-                  title="Delete chat"
+                  type="button"
+                  key={chat.id}
                   onClick={() => {
-                    handleDeleteChat(chat.id);
+                    setActiveChatId(chat.id);
+                    setOpenPopover(null);
+                    handleOpenChat(chat.id, chats);
                   }}
-                  className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-slate-400"
+                  title={chat.title}
+                  className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[15px] cursor-pointer transition max-md:justify-center max-md:px-0 ${
+                    chat.id === activeChatId
+                      ? "bg-white/[0.075] text-slate-100"
+                      : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-200"
+                  }`}
                 >
-                  <Icon name="delete" size={16} />
+                  <Icon
+                    name="message"
+                    size={16}
+                    className="shrink-0 text-slate-500"
+                  />
+                  <span className="min-w-0 flex-1 truncate max-md:hidden">
+                    {chat.title}
+                  </span>
+                  <button
+                    title="Delete chat"
+                    onClick={() => {
+                      handleDeleteChat(chat.id);
+                    }}
+                    className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-slate-400"
+                  >
+                    <Icon name="delete" size={16} />
+                  </button>
                 </button>
-              </button>
-            ))}
-            {filteredChats.length === 0 && (
+              ))}
+            {sidebarSection === "chats" && filteredChats.length === 0 && (
               <p className="px-2 py-3 text-sm text-slate-600 max-md:hidden">
                 No conversations found
+              </p>
+            )}
+            {sidebarSection === "notices" &&
+              filteredNotices.map((notice, index) => {
+                const summary =
+                  typeof notice.summary === "string"
+                    ? notice.summary
+                    : notice.summary?.hinglish_output ||
+                      notice.summary?.original_text;
+                const label = notice.fileType
+                  ? `${notice.fileType[0].toUpperCase()}${notice.fileType.slice(1)} notice`
+                  : "Uploaded notice";
+
+                return (
+                  <div
+                    key={
+                      notice._id || `${notice.fileType || "notice"}-${index}`
+                    }
+                    title={label}
+                    className="flex items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-slate-400 max-md:justify-center max-md:px-0"
+                  >
+                    <Icon
+                      name="notice"
+                      size={16}
+                      className="mt-0.5 shrink-0 text-slate-500"
+                    />
+                    <span className="min-w-0 max-md:hidden">
+                      <span className="block truncate text-sm text-slate-300">
+                        {label}
+                      </span>
+                      {summary && (
+                        <span className="mt-0.5 block line-clamp-2 text-xs leading-5 text-slate-500">
+                          {summary}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            {sidebarSection === "notices" && filteredNotices.length === 0 && (
+              <p className="px-2 py-3 text-sm text-slate-600 max-md:hidden">
+                {noticeList.length === 0
+                  ? "No notices yet"
+                  : "No notices match your search"}
               </p>
             )}
           </div>
@@ -664,7 +787,7 @@ const Dashboard = () => {
           className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
           <div className="mx-auto flex w-full max-w-[780px] flex-1 flex-col px-8 pb-8 pt-10 max-sm:px-4 max-sm:pt-7">
-            {activeMessages.length === 0 ? (
+            {activeMessages.length === 0 && !visibleFileUpload ? (
               <div className="flex flex-1 flex-col justify-center pb-8">
                 <div className="mb-6 flex size-12 items-center justify-center rounded-2xl border border-teal-200/[0.14] bg-teal-200/[0.07] text-teal-200">
                   <Icon name="sparkle" size={24} />
@@ -745,6 +868,74 @@ const Dashboard = () => {
                     )}
                   </article>
                 ))}
+                {visibleFileUpload && (
+                  <>
+                    <article
+                      className="flex justify-end"
+                      aria-label={`File attachment: ${visibleFileUpload.file.name}`}
+                    >
+                      <div className="max-w-[82%] min-w-[240px] rounded-3xl rounded-br-lg border border-white/[0.08] bg-[#1a1d23] px-5 py-4 max-sm:max-w-[92%]">
+                        <div className="flex items-center gap-3">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-200/[0.08] text-teal-200">
+                            <Icon name="uploadFile" size={19} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-slate-200">
+                              {visibleFileUpload.file.name}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {visibleFileUpload.status === "uploading"
+                                ? "Uploading file..."
+                                : visibleFileUpload.status === "error"
+                                  ? "Upload failed"
+                                  : "File uploaded"}
+                            </p>
+                          </div>
+                        </div>
+                        {visibleFileUpload.status === "uploading" && (
+                          <div
+                            className="mt-4 space-y-2"
+                            aria-label="File upload in progress"
+                          >
+                            <div className="h-2 w-full animate-pulse rounded-full bg-white/[0.1]" />
+                            <div className="h-2 w-2/3 animate-pulse rounded-full bg-white/[0.07]" />
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                    <article className="flex items-start gap-3">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
+                        <Icon name="sparkle" size={16} />
+                      </span>
+                      {visibleFileUpload.status === "uploading" ? (
+                        <div
+                          role="status"
+                          className="flex items-center gap-2 pt-2 text-sm text-slate-400"
+                        >
+                          <span>Generating Summary...</span>
+                          <span className="flex gap-1" aria-hidden="true">
+                            <span className="size-1 animate-bounce rounded-full bg-teal-200" />
+                            <span className="size-1 animate-bounce rounded-full bg-teal-200 [animation-delay:150ms]" />
+                            <span className="size-1 animate-bounce rounded-full bg-teal-200 [animation-delay:300ms]" />
+                          </span>
+                        </div>
+                      ) : visibleFileUpload.status === "error" ? (
+                        <p role="alert" className="pt-1 text-sm text-rose-300">
+                          {visibleFileUpload.error}
+                        </p>
+                      ) : (
+                        <div className="max-w-[680px] pt-1 text-base leading-7 text-slate-300">
+                          <p className="mb-2 text-sm font-medium text-slate-500">
+                            Perplexity
+                          </p>
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {visibleFileUpload.summaryText}
+                          </ReactMarkdown>
+                        </div>
+                      )}
+                    </article>
+                  </>
+                )}
                 {isGenerating && (
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
@@ -825,25 +1016,6 @@ const Dashboard = () => {
                 </div>
                 <div className="flex items-center justify-between px-3 pb-3">
                   <div className="flex items-center gap-1">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*,application/pdf"
-                      className="hidden"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (
-                          file &&
-                          (file.type.startsWith("image/") ||
-                            file.type === "application/pdf")
-                        ) {
-                          handleAttachedFile(file);
-                        } else {
-                          handleAttachedFile(null);
-                        }
-                        event.target.value = "";
-                      }}
-                    />
                     <button
                       type="button"
                       title="Upload an official notice with NoticeBuddy"
@@ -904,7 +1076,11 @@ const Dashboard = () => {
                     </button>
                     <button
                       type="submit"
-                      disabled={!message.trim() || Boolean(pendingReply)}
+                      disabled={
+                        !message.trim() ||
+                        Boolean(pendingReply) ||
+                        isUploadingFile
+                      }
                       aria-label="Send message"
                       className="flex size-9 items-center cursor-pointer justify-center rounded-xl bg-teal-200 text-[#071411] transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-slate-600"
                     >
@@ -1015,10 +1191,15 @@ const Dashboard = () => {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  noticeFile ? "" : noticeFileInputRef.current?.click();
-                }}
-                className="mt-5 min-h-12 cursor-pointer w-full max-w-[560px] rounded-full bg-teal-200 px-5 py-3 text-base font-semibold text-[#071411] transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200"
+                disabled={Boolean(
+                  noticeFile && (pendingReply || isUploadingFile),
+                )}
+                onClick={() =>
+                  noticeFile
+                    ? handleSummarizeNotice()
+                    : noticeFileInputRef.current?.click()
+                }
+                className="mt-5 min-h-12 w-full max-w-[560px] rounded-full bg-teal-200 px-5 py-3 text-base font-semibold text-[#071411] transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer focus-visible:outline-teal-200 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {noticeFile ? "Summarize notice" : "Choose file"}
               </button>

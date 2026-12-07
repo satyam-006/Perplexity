@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams,useNavigate } from "react-router";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../hook/useAuth";
 
 const ResetPassword = () => {
   const [formData, setFormData] = useState({

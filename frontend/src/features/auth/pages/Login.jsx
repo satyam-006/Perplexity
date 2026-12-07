@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../hook/useAuth";
 import { useNavigate, Navigate } from "react-router";
 import { useSelector } from "react-redux";
 import Loading from "../components/Loading";

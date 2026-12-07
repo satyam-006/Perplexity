@@ -1,7 +1,7 @@
 import { RouterProvider } from "react-router";
 import { router } from "./app.routes";
 import { useEffect, useState } from "react";
-import { useAuth } from "./features/auth/hooks/useAuth";
+import { useAuth } from "./features/auth/hook/useAuth";
 import { authToast } from "./utils/toast";
 import Toast from "./features/auth/components/Toast";
 

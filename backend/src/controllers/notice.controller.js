@@ -36,15 +36,11 @@ export async function uploadNotice(req, res) {
 
   const title = await generateChatTitle(data.text);
 
-  await chatModel.create({
-    user: userId,
-    title: title,
-  });
-
   const noticeSummary = await summarizeNotice(data.text);
 
   const notice = await noticeModel.create({
     user: userId,
+    title: title,
     fileUrl: uploadedFile.url,
     fileType: data.fileType,
     extractedText: data.text,
