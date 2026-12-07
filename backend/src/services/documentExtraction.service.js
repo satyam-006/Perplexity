@@ -3,7 +3,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { createWorker } from "tesseract.js";
 import sharp from "sharp";
 
-import { formatExtractedText } from "./textFormatter.js";
+import { formatExtractedText } from "./textFormatter.service.js";
 
 const DEFAULTS = {
   language: "eng",
