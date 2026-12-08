@@ -1,3 +1,4 @@
+import e from "express";
 import chatModel from "../models/chat.model.js";
 import noticeModel from "../models/notice.model.js";
 import { generateChatTitle } from "../services/ai.service.js";
@@ -50,5 +51,59 @@ export async function uploadNotice(req, res) {
   res.status(200).json({
     message: "Notice uploaded successfully",
     notice,
+  });
+}
+
+export async function getNotices(req, res) {
+  const userId = req.user.id;
+
+  const notices = await noticeModel.find({ user: userId });
+
+  if (!notices) {
+    return res.status(404).json({
+      message: "No notices found for this user",
+    });
+  }
+
+  res.status(200).json({
+    message: "Notices retrieved successfully",
+    notices,
+  });
+}
+
+export async function getSummary(req, res) {
+  const userId = req.user.id;
+  const noticeId = req.params.noticeId;
+
+  const notice = await noticeModel.findOne({ _id: noticeId, user: userId });
+
+  if (!notice) {
+    return res.status(404).json({
+      message: "Notice not found",
+    });
+  }
+
+  res.status(200).json({
+    message: "Notice summary retrieved successfully",
+    notice,
+  });
+}
+
+export async function deleteNotice(req, res) {
+  const userId = req.user.id;
+  const noticeId = req.params.noticeId;
+
+  const notice = await noticeModel.findOne({ _id: noticeId, user: userId });
+
+  if (!notice) {
+    return res.status(404).json({
+      message: "Notice not found",
+    });
+  }
+
+  await noticeModel.deleteOne({ _id: noticeId, user: userId });
+
+  res.status(200).json({
+    message: "Notice deleted successfully",
   });
 }

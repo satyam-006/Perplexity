@@ -1,6 +1,7 @@
-import { uploadNotice } from "../services/notice.api";
+import { getNotices, uploadNotice } from "../services/notice.api";
 import { useDispatch } from "react-redux";
 import { setNotices, setLoading, setError } from "../notice.slice";
+
 
 export const useNotice = () => {
   const dispatch = useDispatch();
@@ -23,7 +24,64 @@ export const useNotice = () => {
     }
   }
 
+  async function handleGetNotices() {
+    try {
+      dispatch(setLoading(true));
+        const response = await getNotices();
+      dispatch(setNotices(response));
+    } catch (error) {
+      dispatch(
+        setError(
+          error?.response?.data?.message ||
+            error?.message ||
+            "Unable to get notices.",
+        ),
+      );
+    } finally {
+      dispatch(setLoading(false));
+    }
+  }
+
+  async function handleGetSummary(noticeId) {
+    try {
+      dispatch(setLoading(true));
+        const response = await getSummary(noticeId);
+      dispatch(setNotices(response));
+    } catch (error) {
+      dispatch(
+        setError(
+          error?.response?.data?.message ||
+            error?.message ||
+            "Unable to get notice summary.",
+        ),
+      );
+    } finally {
+      dispatch(setLoading(false));
+    }
+  }
+
+  async function handleDeleteNotice(noticeId) {
+    try {
+      dispatch(setLoading(true));
+      const response = await deleteNotice(noticeId);
+      dispatch(setNotices(response));
+    } catch (error) {
+      dispatch(
+        setError(
+          error?.response?.data?.message ||
+            error?.message ||
+            "Unable to delete this notice.",
+        ),
+      );
+    } finally {
+      dispatch(setLoading(false));
+    }
+  }
+
   return {
     handleUploadNotice,
+    handleGetNotices,
+    handleGetSummary,
+    handleDeleteNotice,
   };
 };

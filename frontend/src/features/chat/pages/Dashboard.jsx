@@ -285,10 +285,7 @@ const Dashboard = () => {
     const summary =
       typeof notice.summary === "string"
         ? notice.summary
-        : [
-            notice.summary?.hinglish_output,
-            notice.summary?.original_text,
-          ]
+        : [notice.summary?.hinglish_output, notice.summary?.original_text]
             .filter((text) => typeof text === "string")
             .join(" ");
     const searchableText = [notice.fileType, summary, notice.extractedText]
