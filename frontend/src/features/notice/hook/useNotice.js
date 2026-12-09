@@ -1,7 +1,6 @@
-import { getNotices, uploadNotice } from "../services/notice.api";
+import { getNotices, getSummary, uploadNotice } from "../services/notice.api";
 import { useDispatch } from "react-redux";
-import { setNotices, setLoading, setError } from "../notice.slice";
-
+import { setNotices, setLoading, setError, setNoticeSummary } from "../notice.slice";
 
 export const useNotice = () => {
   const dispatch = useDispatch();
@@ -27,7 +26,7 @@ export const useNotice = () => {
   async function handleGetNotices() {
     try {
       dispatch(setLoading(true));
-        const response = await getNotices();
+      const response = await getNotices();
       dispatch(setNotices(response));
     } catch (error) {
       dispatch(
@@ -43,10 +42,11 @@ export const useNotice = () => {
   }
 
   async function handleGetSummary(noticeId) {
+    dispatch(setError(null));
     try {
       dispatch(setLoading(true));
-        const response = await getSummary(noticeId);
-      dispatch(setNotices(response));
+      const response = await getSummary(noticeId);
+      dispatch(setNoticeSummary(response));
     } catch (error) {
       dispatch(
         setError(

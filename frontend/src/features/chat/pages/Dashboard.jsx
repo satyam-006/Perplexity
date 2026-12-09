@@ -39,9 +39,10 @@ const Dashboard = () => {
     handleNewChat,
     handleDeleteChat,
   } = useChat();
-  const { handleUploadNotice } = useNotice();
+  const { handleUploadNotice, handleGetNotices,handleGetSummary } = useNotice();
 
   const [activeChatId, setActiveChatId] = useState(null);
+  const [activeNoticeId, setActiveNoticeId] = useState(null);
   const [sidebarSection, setSidebarSection] = useState("chats");
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
@@ -226,14 +227,11 @@ const Dashboard = () => {
   const { user } = useSelector((state) => state.auth);
   const {
     notices: noticeUploadResponse,
+    noticeSummary: noticeSummaryResponse,
     loading: noticeLoading,
     error: noticeError,
   } = useSelector((state) => state.notice);
-  const noticeList = Array.isArray(noticeUploadResponse)
-    ? noticeUploadResponse
-    : noticeUploadResponse?.notice
-      ? [noticeUploadResponse.notice]
-      : [];
+  const noticeList = noticeUploadResponse.notices ? noticeUploadResponse.notices : [];
 
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
@@ -241,6 +239,7 @@ const Dashboard = () => {
   useEffect(() => {
     initializeSocketConnection();
     handleGetChats();
+    handleGetNotices();
     return () => stopAudioVisualization();
   }, []);
 
@@ -252,6 +251,20 @@ const Dashboard = () => {
 
   const activeChat = activeChatId ? chats[activeChatId] : null;
   const activeMessages = activeChat?.messages || [];
+  const selectedNotice =
+    noticeSummaryResponse?.notice?._id === activeNoticeId
+      ? noticeSummaryResponse.notice
+      : null;
+  const selectedNoticeFallback = noticeList.find(
+    (notice) => notice._id === activeNoticeId,
+  );
+  const displayedNotice = selectedNotice || selectedNoticeFallback;
+  const selectedNoticeSummary = selectedNotice?.summary;
+  const selectedNoticeSummaryText =
+    typeof selectedNoticeSummary === "string"
+      ? selectedNoticeSummary
+      : selectedNoticeSummary?.hinglish_output ||
+        selectedNoticeSummary?.original_text;
   const noticeSummary = noticeUploadResponse?.notice?.summary;
   const noticeSummaryText =
     typeof noticeSummary === "string"
@@ -292,7 +305,6 @@ const Dashboard = () => {
       .filter((text) => typeof text === "string")
       .join(" ")
       .toLowerCase();
-
     return searchableText.includes(search.toLowerCase());
   });
 
@@ -308,6 +320,7 @@ const Dashboard = () => {
   const startNewChat = () => {
     handleNewChat();
     setActiveChatId(null);
+    setActiveNoticeId(null);
     setPendingReply(null);
     setMessage("");
     setOpenPopover(null);
@@ -379,6 +392,8 @@ const Dashboard = () => {
     noticeDialogRef.current?.focus();
     return () => document.removeEventListener("keydown", handleDialogKeyDown);
   }, [noticeBuddyOpen]);
+
+  
 
   return (
     <div className="flex h-screen min-h-[560px] overflow-hidden bg-[#0b0d11] text-slate-100 selection:bg-teal-300/30">
@@ -518,6 +533,7 @@ const Dashboard = () => {
                   key={chat.id}
                   onClick={() => {
                     setActiveChatId(chat.id);
+                    setActiveNoticeId(null);
                     setOpenPopover(null);
                     handleOpenChat(chat.id, chats);
                   }}
@@ -553,41 +569,36 @@ const Dashboard = () => {
               </p>
             )}
             {sidebarSection === "notices" &&
-              filteredNotices.map((notice, index) => {
-                const summary =
-                  typeof notice.summary === "string"
-                    ? notice.summary
-                    : notice.summary?.hinglish_output ||
-                      notice.summary?.original_text;
-                const label = notice.fileType
-                  ? `${notice.fileType[0].toUpperCase()}${notice.fileType.slice(1)} notice`
-                  : "Uploaded notice";
-
+              filteredNotices.map((notice) => {
                 return (
-                  <div
-                    key={
-                      notice._id || `${notice.fileType || "notice"}-${index}`
-                    }
-                    title={label}
-                    className="flex items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-slate-400 max-md:justify-center max-md:px-0"
+                  <button
+                  type="button"
+                  key={notice._id}
+                  title={notice.title}
+                  onClick={() => {
+                    setActiveChatId(null);
+                    setOpenPopover(null);
+                    setActiveNoticeId(notice._id);
+                    handleGetSummary(notice._id);
+                  }}
+                  className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[15px] cursor-pointer transition max-md:justify-center max-md:px-0 text-slate-400 ${activeNoticeId === notice._id ? "bg-white/[0.075] text-slate-100" : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-200"}`}
+                >
+                  <Icon
+                    name="notice"
+                    size={16}
+                    className="shrink-0 text-slate-500"
+                  />
+                  <span className="min-w-0 flex-1 truncate max-md:hidden">
+                    {notice.title}
+                  </span>
+                  <button
+                    title="Delete notice"
+                    className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-slate-400"
                   >
-                    <Icon
-                      name="notice"
-                      size={16}
-                      className="mt-0.5 shrink-0 text-slate-500"
-                    />
-                    <span className="min-w-0 max-md:hidden">
-                      <span className="block truncate text-sm text-slate-300">
-                        {label}
-                      </span>
-                      {summary && (
-                        <span className="mt-0.5 block line-clamp-2 text-xs leading-5 text-slate-500">
-                          {summary}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                );
+                    <Icon name="delete" size={16} />
+                  </button>
+                </button>
+                )
               })}
             {sidebarSection === "notices" && filteredNotices.length === 0 && (
               <p className="px-2 py-3 text-sm text-slate-600 max-md:hidden">
@@ -752,9 +763,13 @@ const Dashboard = () => {
             </span>
             <div className="min-w-0">
               <p className="truncate text-base font-medium text-slate-200">
-                {activeChat?.title || "New conversation"}
+                {activeNoticeId
+                  ? displayedNotice?.title || "Notice"
+                  : activeChat?.title || "New conversation"}
               </p>
-              <p className="text-[13px] text-slate-600">AI chat</p>
+              <p className="text-[13px] text-slate-600">
+                {activeNoticeId ? "Notice summary" : "AI chat"}
+              </p>
             </div>
           </div>
           <button
@@ -783,8 +798,118 @@ const Dashboard = () => {
           aria-label="Conversation"
           className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          <div className="mx-auto flex w-full max-w-[780px] flex-1 flex-col px-8 pb-8 pt-10 max-sm:px-4 max-sm:pt-7">
-            {activeMessages.length === 0 && !visibleFileUpload ? (
+          <div
+            className="mx-auto flex w-full max-w-[780px] flex-1 flex-col px-8 pb-8 pt-10 max-sm:px-4 max-sm:pt-7"
+          >
+            {activeNoticeId ? (
+              <div className="flex-1 space-y-8 pb-8">
+                {noticeLoading && !selectedNotice ? (
+                  <>
+                    <span className="sr-only" role="status">
+                      Loading notice
+                    </span>
+                    <article className="flex justify-end">
+                      <div className="h-60 w-44 animate-pulse rounded-3xl rounded-br-lg bg-white/[0.08]" />
+                    </article>
+                    <article className="flex items-start gap-3">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
+                        <Icon name="sparkle" size={16} />
+                      </span>
+                      <div className="flex items-center gap-2 pt-2 text-sm text-slate-500">
+                        <span className="flex gap-1">
+                          <span className="size-1 animate-pulse rounded-full bg-teal-200" />
+                          <span className="size-1 animate-pulse rounded-full bg-teal-200 [animation-delay:150ms]" />
+                          <span className="size-1 animate-pulse rounded-full bg-teal-200 [animation-delay:300ms]" />
+                        </span>
+                        Loading notice
+                      </div>
+                    </article>
+                  </>
+                ) : noticeError && !selectedNotice ? (
+                  <article className="flex items-start gap-3">
+                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
+                      <Icon name="sparkle" size={16} />
+                    </span>
+                    <p role="alert" className="pt-1 text-sm text-rose-300">
+                      {noticeError}
+                    </p>
+                  </article>
+                ) : selectedNotice ? (
+                  <>
+                    <article className="flex justify-end">
+                      {selectedNotice.fileUrl ? (
+                        <a
+                          href={selectedNotice.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open ${selectedNotice.title || "uploaded notice"} in a new tab`}
+                          className="flex w-80 max-w-[480px] items-center gap-4 rounded-3xl rounded-br-lg border border-white/[0.12] bg-[#1a1d23] px-4 py-3 text-left text-slate-100 transition hover:border-white/[0.2] hover:bg-[#20232a] max-sm:max-w-[92%]"
+                        >
+                          <span
+                            className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+                              selectedNotice.fileType === "pdf"
+                                ? "text-rose-400"
+                                : "text-teal-200"
+                            }`}
+                          >
+                            <Icon
+                              name={
+                                selectedNotice.fileType === "pdf"
+                                  ? "pdf"
+                                  : selectedNotice.fileType === "image"
+                                    ? "image"
+                                    : "uploadFile"
+                              }
+                              size={24}
+                            />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-base font-medium">
+                              {selectedNotice.title || "Uploaded notice"}
+                            </span>
+                            <span className="mt-1 block text-sm text-slate-400">
+                              {selectedNotice.fileType === "pdf"
+                                ? "PDF"
+                                : selectedNotice.fileType === "image"
+                                  ? "Image"
+                                  : "Open file"}
+                            </span>
+                          </span>
+                        </a>
+                      ) : (
+                        <div className="flex w-full max-w-[480px] items-center gap-4 rounded-3xl rounded-br-lg border border-white/[0.08] bg-[#1a1d23] px-5 py-4 text-sm text-slate-400 max-sm:max-w-[92%]">
+                          <Icon name="notice" size={20} />
+                          Uploaded file unavailable
+                        </div>
+                      )}
+                    </article>
+                    <article className="flex items-start gap-3">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
+                        <Icon name="sparkle" size={16} />
+                      </span>
+                      <div className="max-w-[680px] pt-1 text-base leading-7 text-slate-300 [&_a]:text-teal-200 [&_a]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-600 [&_blockquote]:pl-4 [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6">
+                        <p className="mb-2 text-sm font-medium text-slate-500">
+                          Perplexity
+                        </p>
+                        {selectedNoticeSummaryText ? (
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {selectedNoticeSummaryText}
+                          </ReactMarkdown>
+                        ) : (
+                          <p className="text-slate-500">
+                            No summary is available for this notice.
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  </>
+                ) : (
+                  <p role="alert" className="text-sm text-rose-300">
+                    Notice details are unavailable.
+                  </p>
+                )}
+              </div>
+            ) : activeMessages.length === 0 && !visibleFileUpload ? (
               <div className="flex flex-1 flex-col justify-center pb-8">
                 <div className="mb-6 flex size-12 items-center justify-center rounded-2xl border border-teal-200/[0.14] bg-teal-200/[0.07] text-teal-200">
                   <Icon name="sparkle" size={24} />
@@ -955,6 +1080,7 @@ const Dashboard = () => {
           </div>
         </section>
 
+        {!activeNoticeId && (
         <div className="shrink-0 px-8 pb-5 pt-2 max-sm:px-4">
           <div className="mx-auto max-w-[780px]">
             <form
@@ -979,7 +1105,7 @@ const Dashboard = () => {
                       status === "Listening..." ? "" : "Ask anything..."
                     }
                     rows={2}
-                    className={`block max-h-4 min-h-[68px] w-full resize-none bg-transparent px-5 pb-2 pt-4 text-base leading-7 outline-none placeholder:text-slate-600 ${
+                    className={`block max-h-4 min-h-[68px] w-full resize-none bg-transparent px-5 pb-2 pt-4 no-scrollbar text-base leading-7 outline-none placeholder:text-slate-600 ${
                       status === "Listening..."
                         ? "max-h-none min-h-[88px] text-transparent caret-transparent"
                         : "text-slate-100"
@@ -1093,6 +1219,7 @@ const Dashboard = () => {
             </p>
           </div>
         </div>
+        )}
       </main>
       {noticeBuddyOpen && (
         <div

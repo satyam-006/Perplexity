@@ -14,7 +14,7 @@ export const uploadNotice = async (file) => {
 };
 
 export const getNotices = async () => {
-  const response = await apiInstance.get("/api/notices");
+  const response = await apiInstance.get("/api/notices/");
   return response.data;
 }
 
@@ -22,6 +22,7 @@ export const getSummary = async (noticeId) => {
   const response = await apiInstance.get(`/api/notices/${noticeId}`);
   return response.data;
 }
+
 
 export const deleteNotice = async (noticeId) => {
   const response = await apiInstance.delete(`/api/notices/${noticeId}`);

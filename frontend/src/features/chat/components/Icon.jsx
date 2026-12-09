@@ -78,6 +78,29 @@ const Icon = ({ name, size = 18, className = "" }) => {
         <path d="M13 3v7h7m-8 8v-6m0 0-3 3m3-3 3 3" />
       </>
     ),
+    pdf: (
+      <>
+        <path d="M7 3h7l5 5v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+        <path d="M14 3v5h5" />
+        <text
+          x="6.5"
+          y="17.5"
+          fill="currentColor"
+          stroke="none"
+          fontSize="6.5"
+          fontWeight="700"
+        >
+          PDF
+        </text>
+      </>
+    ),
+    image: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="8.5" cy="9" r="1.5" />
+        <path d="m21 15-5-5L5 20" />
+      </>
+    ),
     globe: (
       <>
         <circle cx="12" cy="12" r="9" />
