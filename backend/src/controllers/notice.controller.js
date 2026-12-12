@@ -42,6 +42,7 @@ export async function uploadNotice(req, res) {
   const notice = await noticeModel.create({
     user: userId,
     title: title,
+    fileName: noticeFile.originalname,
     fileUrl: uploadedFile.url,
     fileType: data.fileType,
     extractedText: data.text,

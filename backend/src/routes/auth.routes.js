@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   forgotPasswordController,
   getMeController,
+  googleCallback,
   loginController,
   logoutController,
   registerController,
@@ -13,6 +14,7 @@ import {
   loginValidator,
 } from "../validators/auth.validation.js";
 import { authUser } from "../middlewares/auth.middleware.js";
+import passport from "passport";
 
 const authRouter = Router();
 
@@ -48,7 +50,7 @@ authRouter.get("/verify-email", verifyEmailController);
  * @cookie { token }
  */
 
-authRouter.get("/get-me", authUser,getMeController);
+authRouter.get("/get-me", authUser, getMeController);
 
 /**
  * @route POST /api/auth/forgot-password
@@ -70,10 +72,39 @@ authRouter.post("/reset-password", resetPasswordController);
 /**
  * @route GET /api/auth/logout
  * @desc Logout an user
- * @access Private 
+ * @access Private
  */
 
-authRouter.get("/logout",authUser,logoutController)
+authRouter.get("/logout", authUser, logoutController);
 
+/**
+ * @route GET /api/auth/google
+ * @desc Authenticate user with Google OAuth
+ * @access Public
+ * @query { code }
+ */
+authRouter.get(
+  "/google",
+  passport.authenticate("google", { scope: ["profile", "email"] }),
+);
+
+/**
+ * @route GET /api/auth/google/callback
+ * @desc Callback route for Google OAuth
+ * @access Public
+ * @query { code }
+ */
+
+authRouter.get(
+  "/google/callback",
+  passport.authenticate("google", {
+    session: false,
+    failureRedirect:
+      process.env.NODE_ENV == "development"
+        ? "http://localhost:5173/login"
+        : "/login",
+  }),
+  googleCallback,
+);
 
 export default authRouter;

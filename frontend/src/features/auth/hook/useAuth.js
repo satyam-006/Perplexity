@@ -5,6 +5,7 @@ import {
   forgotPassword,
   resetPassword,
   logout,
+  googleAuth,
 } from "../services/auth.service";
 import { useDispatch } from "react-redux";
 import { setUser, setLoading, setError } from "../auth.slice";
@@ -90,8 +91,20 @@ export const useAuth = () => {
     try {
       dispatch(setLoading(true));
       const response = await logout();
-      dispatch(setUser(null))
-      dispatch(setError(null))
+      dispatch(setUser(null));
+      dispatch(setError(null));
+    } catch (error) {
+      dispatch(setError(error.response?.data?.message));
+    } finally {
+      dispatch(setLoading(false));
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    try {
+      dispatch(setLoading(true));
+      const response = await googleAuth();
+      dispatch(setUser(response.user));
     } catch (error) {
       dispatch(setError(error.response?.data?.message));
     } finally {
@@ -106,5 +119,6 @@ export const useAuth = () => {
     handleForgotPassword,
     handleResetPassword,
     handleLogout,
+    handleGoogleAuth
   };
 };

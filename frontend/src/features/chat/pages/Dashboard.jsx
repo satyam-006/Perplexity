@@ -39,7 +39,8 @@ const Dashboard = () => {
     handleNewChat,
     handleDeleteChat,
   } = useChat();
-  const { handleUploadNotice, handleGetNotices,handleGetSummary } = useNotice();
+  const { handleUploadNotice, handleGetNotices, handleGetSummary,handleDeleteNotice } =
+    useNotice();
 
   const [activeChatId, setActiveChatId] = useState(null);
   const [activeNoticeId, setActiveNoticeId] = useState(null);
@@ -231,7 +232,9 @@ const Dashboard = () => {
     loading: noticeLoading,
     error: noticeError,
   } = useSelector((state) => state.notice);
-  const noticeList = noticeUploadResponse.notices ? noticeUploadResponse.notices : [];
+  const noticeList = noticeUploadResponse.notices
+    ? noticeUploadResponse.notices
+    : [];
 
   const { handleLogout } = useAuth();
   const navigate = useNavigate();
@@ -392,8 +395,6 @@ const Dashboard = () => {
     noticeDialogRef.current?.focus();
     return () => document.removeEventListener("keydown", handleDialogKeyDown);
   }, [noticeBuddyOpen]);
-
-  
 
   return (
     <div className="flex h-screen min-h-[560px] overflow-hidden bg-[#0b0d11] text-slate-100 selection:bg-teal-300/30">
@@ -557,7 +558,7 @@ const Dashboard = () => {
                     onClick={() => {
                       handleDeleteChat(chat.id);
                     }}
-                    className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-slate-400"
+                    className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-rose-300"
                   >
                     <Icon name="delete" size={16} />
                   </button>
@@ -571,34 +572,50 @@ const Dashboard = () => {
             {sidebarSection === "notices" &&
               filteredNotices.map((notice) => {
                 return (
-                  <button
-                  type="button"
-                  key={notice._id}
-                  title={notice.title}
-                  onClick={() => {
-                    setActiveChatId(null);
-                    setOpenPopover(null);
-                    setActiveNoticeId(notice._id);
-                    handleGetSummary(notice._id);
-                  }}
-                  className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[15px] cursor-pointer transition max-md:justify-center max-md:px-0 text-slate-400 ${activeNoticeId === notice._id ? "bg-white/[0.075] text-slate-100" : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-200"}`}
-                >
-                  <Icon
-                    name="notice"
-                    size={16}
-                    className="shrink-0 text-slate-500"
-                  />
-                  <span className="min-w-0 flex-1 truncate max-md:hidden">
-                    {notice.title}
-                  </span>
-                  <button
-                    title="Delete notice"
-                    className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-slate-400"
+                  <div
+                    key={notice._id}
+                    className={`group flex items-center rounded-xl transition ${
+                      activeNoticeId === notice._id
+                        ? "bg-white/[0.075]"
+                        : "hover:bg-white/[0.045]"
+                    }`}
                   >
-                    <Icon name="delete" size={16} />
-                  </button>
-                </button>
-                )
+                    <button
+                      type="button"
+                      title={notice.title}
+                      onClick={() => {
+                        setActiveChatId(null);
+                        setOpenPopover(null);
+                        setActiveNoticeId(notice._id);
+                        handleGetSummary(notice._id);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[15px] text-slate-400 transition max-md:justify-center max-md:px-0"
+                    >
+                      <Icon
+                        name="notice"
+                        size={16}
+                        className="shrink-0 text-slate-500"
+                      />
+                      <span className="min-w-0 flex-1 truncate max-md:hidden">
+                        {notice.title}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete notice"
+                      aria-label={`Delete ${notice.title || "notice"}`}
+                      onClick={async () => {
+                        const deleted = await handleDeleteNotice(notice._id);
+                        if (deleted && activeNoticeId === notice._id) {
+                          setActiveNoticeId(null);
+                        }
+                      }}
+                      className="mr-2 hidden shrink-0 cursor-pointer text-slate-600 hover:text-rose-300 group-hover:inline max-md:hidden"
+                    >
+                      <Icon name="delete" size={16} />
+                    </button>
+                  </div>
+                );
               })}
             {sidebarSection === "notices" && filteredNotices.length === 0 && (
               <p className="px-2 py-3 text-sm text-slate-600 max-md:hidden">
@@ -798,9 +815,7 @@ const Dashboard = () => {
           aria-label="Conversation"
           className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          <div
-            className="mx-auto flex w-full max-w-[780px] flex-1 flex-col px-8 pb-8 pt-10 max-sm:px-4 max-sm:pt-7"
-          >
+          <div className="mx-auto flex w-full max-w-[780px] flex-1 flex-col px-8 pb-8 pt-10 max-sm:px-4 max-sm:pt-7">
             {activeNoticeId ? (
               <div className="flex-1 space-y-8 pb-8">
                 {noticeLoading && !selectedNotice ? (
@@ -809,7 +824,7 @@ const Dashboard = () => {
                       Loading notice
                     </span>
                     <article className="flex justify-end">
-                      <div className="h-60 w-44 animate-pulse rounded-3xl rounded-br-lg bg-white/[0.08]" />
+                      <div className="h-18 w-80 bg-amber-400 animate-pulse rounded-3xl rounded-br-lg bg-white/[0.08]" />
                     </article>
                     <article className="flex items-start gap-3">
                       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-teal-200/[0.12] bg-teal-200/[0.06] text-teal-200">
@@ -865,7 +880,7 @@ const Dashboard = () => {
                           </span>
                           <span className="min-w-0">
                             <span className="block truncate text-base font-medium">
-                              {selectedNotice.title || "Uploaded notice"}
+                              {selectedNotice.fileName || "Uploaded notice"}
                             </span>
                             <span className="mt-1 block text-sm text-slate-400">
                               {selectedNotice.fileType === "pdf"
@@ -908,6 +923,20 @@ const Dashboard = () => {
                     Notice details are unavailable.
                   </p>
                 )}
+              </div>
+            ) : sidebarSection === "notices" ? (
+              <div className="flex flex-1 flex-col items-center justify-center pb-8 text-center">
+                <span className="mb-4 flex size-12 items-center justify-center rounded-2xl border border-teal-200/[0.14] bg-teal-200/[0.07] text-teal-200">
+                  <Icon name="notice" size={24} />
+                </span>
+                <h1 className="text-xl font-semibold text-slate-100">
+                  {noticeList.length ? "Select a notice" : "No notices yet"}
+                </h1>
+                <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
+                  {noticeList.length
+                    ? "Choose a notice from the sidebar to view its file and summary."
+                    : "Upload a notice with NoticeBuddy to see its file and summary here."}
+                </p>
               </div>
             ) : activeMessages.length === 0 && !visibleFileUpload ? (
               <div className="flex flex-1 flex-col justify-center pb-8">
@@ -1081,144 +1110,146 @@ const Dashboard = () => {
         </section>
 
         {!activeNoticeId && (
-        <div className="shrink-0 px-8 pb-5 pt-2 max-sm:px-4">
-          <div className="mx-auto max-w-[780px]">
-            <form
-              onSubmit={sendMessage}
-              className={`composer-frame transition-all duration-300 relative rounded-[26px] ${
-                isWaitingForReply ? "composer-frame-generating" : ""
-              }`}
-            >
-              <div className="relative rounded-[25px] bg-[#13161b] shadow-[0_12px_60px_-28px_rgba(0,0,0,0.9)]">
-                <div className="relative">
-                  <textarea
-                    aria-label="Message the AI"
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        event.currentTarget.form?.requestSubmit();
-                      }
-                    }}
-                    placeholder={
-                      status === "Listening..." ? "" : "Ask anything..."
-                    }
-                    rows={2}
-                    className={`block max-h-4 min-h-[68px] w-full resize-none bg-transparent px-5 pb-2 pt-4 no-scrollbar text-base leading-7 outline-none placeholder:text-slate-600 ${
-                      status === "Listening..."
-                        ? "max-h-none min-h-[88px] text-transparent caret-transparent"
-                        : "text-slate-100"
-                    }`}
-                  />
-                  {status === "Listening..." && (
-                    <svg
-                      aria-label="Listening"
-                      role="img"
-                      className={`listening-wave pointer-events-none absolute left-5 right-5 "top-4" w-[calc(100%-2.5rem)] text-teal-200`}
-                      viewBox="0 0 1000 40"
-                      preserveAspectRatio="none"
-                    >
-                      <g ref={listeningBarsRef}>
-                        {Array.from({ length: 44 }, (_, index) => (
-                          <rect
-                            key={index}
-                            className="listening-wave-bar"
-                            x={8 + index * 22.4}
-                            y="18.5"
-                            width="3.5"
-                            height="3"
-                            rx="1.75"
-                            fill="currentColor"
-                            style={{ animationDelay: `${index * -0.035}s` }}
-                          />
-                        ))}
-                      </g>
-                    </svg>
-                  )}
-                </div>
-                <div className="flex items-center justify-between px-3 pb-3">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      title="Upload an official notice with NoticeBuddy"
-                      onClick={() => {
-                        setNoticeFile(null);
-                        setNoticeFileError("");
-                        setNoticeBuddyOpen(true);
+          <div className="shrink-0 px-8 pb-5 pt-2 max-sm:px-4">
+            <div className="mx-auto max-w-[780px]">
+              <form
+                onSubmit={sendMessage}
+                className={`composer-frame transition-all duration-300 relative rounded-[26px] ${
+                  isWaitingForReply ? "composer-frame-generating" : ""
+                }`}
+              >
+                <div className="relative rounded-[25px] bg-[#13161b] shadow-[0_12px_60px_-28px_rgba(0,0,0,0.9)]">
+                  <div className="relative">
+                    <textarea
+                      aria-label="Message the AI"
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
                       }}
-                      className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-teal-200/[0.07] px-2 text-[13px] font-medium text-teal-100 transition hover:bg-teal-200/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200"
-                    >
-                      <Icon name="notice" size={15} />
-                      NoticeBuddy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSettings((current) => ({
-                          ...current,
-                          webSearch: !current.webSearch,
-                        }))
+                      placeholder={
+                        status === "Listening..." ? "" : "Ask anything..."
                       }
-                      className={`flex h-8 items-center cursor-pointer gap-1.5 rounded-lg px-2 text-[13px] transition ${
-                        settings.webSearch
-                          ? "bg-teal-200/[0.07] text-teal-100"
-                          : "text-slate-500 hover:bg-white/[0.05] hover:text-slate-300"
+                      rows={2}
+                      className={`block max-h-4 min-h-[68px] w-full resize-none bg-transparent px-5 pb-2 pt-4 no-scrollbar text-base leading-7 outline-none placeholder:text-slate-600 ${
+                        status === "Listening..."
+                          ? "max-h-none min-h-[88px] text-transparent caret-transparent"
+                          : "text-slate-100"
                       }`}
-                    >
-                      <Icon name="globe" size={14} />
-                      Search
-                    </button>
+                    />
+                    {status === "Listening..." && (
+                      <svg
+                        aria-label="Listening"
+                        role="img"
+                        className={`listening-wave pointer-events-none absolute left-5 right-5 "top-4" w-[calc(100%-2.5rem)] text-teal-200`}
+                        viewBox="0 0 1000 40"
+                        preserveAspectRatio="none"
+                      >
+                        <g ref={listeningBarsRef}>
+                          {Array.from({ length: 44 }, (_, index) => (
+                            <rect
+                              key={index}
+                              className="listening-wave-bar"
+                              x={8 + index * 22.4}
+                              y="18.5"
+                              width="3.5"
+                              height="3"
+                              rx="1.75"
+                              fill="currentColor"
+                              style={{ animationDelay: `${index * -0.035}s` }}
+                            />
+                          ))}
+                        </g>
+                      </svg>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-600 max-sm:hidden">
-                      AI can make mistakes
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        status === "Listening..." ? handleStop() : handleStart()
-                      }
-                      title={status === "Listening..." ? "Stop" : "Dictate"}
-                      aria-label="Voice input"
-                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-700"
-                    >
-                      {status === "Listening..." ? (
-                        <Icon
-                          name="stop"
-                          size={20}
-                          className="hover:text-teal-200"
-                        />
-                      ) : (
-                        <Icon
-                          name="mic"
-                          size={20}
-                          className="hover:text-teal-200"
-                        />
-                      )}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={
-                        !message.trim() ||
-                        Boolean(pendingReply) ||
-                        isUploadingFile
-                      }
-                      aria-label="Send message"
-                      className="flex size-9 items-center cursor-pointer justify-center rounded-xl bg-teal-200 text-[#071411] transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-slate-600"
-                    >
-                      <Icon name="send" size={17} />
-                    </button>
+                  <div className="flex items-center justify-between px-3 pb-3">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        title="Upload an official notice with NoticeBuddy"
+                        onClick={() => {
+                          setNoticeFile(null);
+                          setNoticeFileError("");
+                          setNoticeBuddyOpen(true);
+                        }}
+                        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-teal-200/[0.07] px-2 text-[13px] font-medium text-teal-100 transition hover:bg-teal-200/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200"
+                      >
+                        <Icon name="notice" size={15} />
+                        NoticeBuddy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSettings((current) => ({
+                            ...current,
+                            webSearch: !current.webSearch,
+                          }))
+                        }
+                        className={`flex h-8 items-center cursor-pointer gap-1.5 rounded-lg px-2 text-[13px] transition ${
+                          settings.webSearch
+                            ? "bg-teal-200/[0.07] text-teal-100"
+                            : "text-slate-500 hover:bg-white/[0.05] hover:text-slate-300"
+                        }`}
+                      >
+                        <Icon name="globe" size={14} />
+                        Search
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-600 max-sm:hidden">
+                        AI can make mistakes
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          status === "Listening..."
+                            ? handleStop()
+                            : handleStart()
+                        }
+                        title={status === "Listening..." ? "Stop" : "Dictate"}
+                        aria-label="Voice input"
+                        className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-700"
+                      >
+                        {status === "Listening..." ? (
+                          <Icon
+                            name="stop"
+                            size={20}
+                            className="hover:text-teal-200"
+                          />
+                        ) : (
+                          <Icon
+                            name="mic"
+                            size={20}
+                            className="hover:text-teal-200"
+                          />
+                        )}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={
+                          !message.trim() ||
+                          Boolean(pendingReply) ||
+                          isUploadingFile
+                        }
+                        aria-label="Send message"
+                        className="flex size-9 items-center cursor-pointer justify-center rounded-xl bg-teal-200 text-[#071411] transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-slate-600"
+                      >
+                        <Icon name="send" size={17} />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </form>
-            <p className="mt-3 text-center text-xs text-slate-600">
-              Perplexity may display inaccurate info, so please double-check
-              important details.
-            </p>
+              </form>
+              <p className="mt-3 text-center text-xs text-slate-600">
+                Perplexity may display inaccurate info, so please double-check
+                important details.
+              </p>
+            </div>
           </div>
-        </div>
         )}
       </main>
       {noticeBuddyOpen && (

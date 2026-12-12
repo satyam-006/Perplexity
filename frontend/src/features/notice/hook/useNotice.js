@@ -1,6 +1,16 @@
-import { getNotices, getSummary, uploadNotice } from "../services/notice.api";
+import {
+  deleteNotice,
+  getNotices,
+  getSummary,
+  uploadNotice,
+} from "../services/notice.api";
 import { useDispatch } from "react-redux";
-import { setNotices, setLoading, setError, setNoticeSummary } from "../notice.slice";
+import {
+  setNotices,
+  setLoading,
+  setError,
+  setNoticeSummary,
+} from "../notice.slice";
 
 export const useNotice = () => {
   const dispatch = useDispatch();
@@ -63,8 +73,10 @@ export const useNotice = () => {
   async function handleDeleteNotice(noticeId) {
     try {
       dispatch(setLoading(true));
-      const response = await deleteNotice(noticeId);
-      dispatch(setNotices(response));
+      await deleteNotice(noticeId);
+      dispatch(setError(null));
+      await handleGetNotices();
+      return true;
     } catch (error) {
       dispatch(
         setError(
@@ -73,6 +85,7 @@ export const useNotice = () => {
             "Unable to delete this notice.",
         ),
       );
+      return false;
     } finally {
       dispatch(setLoading(false));
     }

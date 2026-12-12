@@ -15,6 +15,11 @@ const noticeSchema = new mongoose.Schema({
     required: true,
   },
 
+  fileName: {
+    type: String,
+    required: true,
+  },
+
   fileType: String,
 
   extractedText: String,
