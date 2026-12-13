@@ -39,8 +39,12 @@ const Dashboard = () => {
     handleNewChat,
     handleDeleteChat,
   } = useChat();
-  const { handleUploadNotice, handleGetNotices, handleGetSummary,handleDeleteNotice } =
-    useNotice();
+  const {
+    handleUploadNotice,
+    handleGetNotices,
+    handleGetSummary,
+    handleDeleteNotice,
+  } = useNotice();
 
   const [activeChatId, setActiveChatId] = useState(null);
   const [activeNoticeId, setActiveNoticeId] = useState(null);
@@ -224,6 +228,7 @@ const Dashboard = () => {
     error,
   } = useSelector((state) => state.chat);
   const chatList = Object.values(chats);
+
 
   const { user } = useSelector((state) => state.auth);
   const {
@@ -558,7 +563,8 @@ const Dashboard = () => {
                     onClick={() => {
                       handleDeleteChat(chat.id);
                     }}
-                    className="hidden shrink-0 text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-rose-300"
+                    disabled={loading}
+                    className={`hidden shrink-0 ${loading?"disabled:cursor-not-allowed":""} text-xs text-slate-600 group-hover:inline max-md:hidden cursor-pointer hover:text-rose-300`}
                   >
                     <Icon name="delete" size={16} />
                   </button>

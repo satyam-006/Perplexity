@@ -1,4 +1,4 @@
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { ChatMistralAI } from "@langchain/mistralai"
 import {ChatGroq} from "@langchain/groq"
 import {
   HumanMessage,
@@ -9,10 +9,16 @@ import {
 } from "langchain";
 import * as z from "zod";
 import { searchInternet } from "./internet.service.js";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai"
 
 const geminiModel = new ChatGoogleGenerativeAI({
-  model: "gemini-flash-latest",
-  apiKey: process.env.GEMINI_API_KEY,
+    model: "gemini-3.5-flash-lite",
+    apiKey:process.env.GEMINI_API_KEY
+})
+
+const mistralModel = new ChatMistralAI({
+  model: "ministral-8b-latest",
+  apiKey: process.env.MISTRAL_API_KEY,
 });
 
 const groqModel = new ChatGroq({
@@ -29,7 +35,7 @@ const searchInternetTool = tool(searchInternet, {
 });
 
 const agent = createAgent({
-  model: groqModel,
+  model: geminiModel,
   tools: [searchInternetTool],
 });
 
